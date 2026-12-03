@@ -55,6 +55,24 @@ curl --fail http://127.0.0.1:18310/api/auth/login \
 
 验证可比较容量 0、5 及覆盖全部候选时的积压量，核对同板位输入重复时报错，以及打乱行序后留出指标可复现。
 
+## 画像码交接牌
+
+两个撤展班通过画像码在导视牌微区间交接。审核通过的新分群以共同微区对照当前版：共同微区证明两边唯一一一对应时沿用旧码；拆组、并组、重排或对不上的组另发新码。码一经发出即永久占用，撤回版本的码留给原组，重试同一运行不会重复发码。
+
+| 步骤 | 接口 | 角色 |
+|---|---|---|
+| 发布新版（自动对照当前版并发码） | `POST /api/profile-code-board/versions` | reviewer |
+| 撤回当前版，恢复上一版 | `POST /api/profile-code-board/withdrawal` | reviewer |
+| 浏览版本与对照结论 | `GET /api/profile-code-board/versions`、`GET /api/profile-code-board/versions/{version_no}` | 全部登录角色 |
+| 按当前版为微区开验 | `POST /api/profile-code-board/inspections` | analyst |
+| 回读开验时的分组依据 | `GET /api/profile-code-board/inspections/{microzone_id}/readback` | 全部登录角色 |
+| 打印纸单（只含微区和画像码） | `GET /api/profile-code-board/paper-slips` | 全部登录角色 |
+
+- 发布体仅含 `run_id`，且该运行必须 `succeeded` 并已 `approve`。同一 `run_id` 重复发布幂等返回原版本。
+- 组级 `match_kind` 取值：`unchanged`（共同微区一一对应、沿用旧码）、`split`（拆组）、`merged`（并组）、`fresh`（无共同微区的全新组）；后三者一律另发码，`predecessor_codes` 记录来源码。
+- 撤回后，未开验的微区随恢复的旧版继续作业；已开验的微区状态转为 `returned`，保留原画像码与开验时的 `basis` 快照，凭原码交回验收。
+- 换版与开验在同一咨询锁内串行，按确认先后落库；同轮同一微区受唯一约束保护，只开一次。
+
 ## 观测与算法
 
 每行均需提供批次内唯一的 `id`。范围、参数默认值和错误由 `/api/workflow` 与 API 共同约束。
